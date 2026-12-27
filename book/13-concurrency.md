@@ -256,7 +256,7 @@ $ emela run
 (("a", "b"), ["10ms", "30ms", "20ms"], "fast", None)
 ```
 
-Because `Task.timeout` uses the `Clock` effect, under `TestClock` it runs in virtual time and finishes immediately.
+Because `Task.timeout` measures time in a sibling task on `Clock`, time does not run out while `f` executes a computation that never waits (`[task.combinators]`): if `f` finishes without waiting, `timeout` returns `Some` even after `ms` milliseconds have passed, and if it loops forever without waiting, `timeout` never returns. Under `TestClock`, `timeout` runs in virtual time and finishes immediately as long as `f` waits on the clock (a task that repeatedly calls `clock.sleep(0)` never lets virtual time advance, so it never times out either).
 
 ## `Task.Background`
 
@@ -469,7 +469,55 @@ queue closed
 
 The type argument of `Queue` is inferred from how its capability is used, or can be written explicitly (`Queue[String](capacity: 2)`). Because `Semaphore` and `Queue` are capabilities of their `with`, any task that uses them must live inside a `Tasks()` or `Task.Background` nested inside their `with` or written after them in the same `with`, so they are never used after their scope ends.
 
-Generators (chapter 12) and tasks also compose directly: tasks started inside a `Generator` body may call `out.yield(v)` on the generator's `Yield` capability, queuing yielded values in order while sibling tasks keep running until the generator closes (`[api.std.generator]`).
+Generators (chapter 12) and tasks also compose directly: tasks started inside a `Generator` body may call `out.yield(v)` on the generator's `Yield` capability, queuing yielded values in order while sibling tasks keep running until the generator closes (`[api.std.generator]`):
+
+```emel
+import Std.Clock.{Clock, TestClock}
+import Std.Generator.{Yield}
+import Std.Instant
+import Std.Seq
+import Std.State.{State}
+import Std.Task.{Tasks}
+
+fn merged(out: use Yield[String, ()]) -> () uses { Clock } {
+  with tasks = Tasks() {
+    a = tasks.start(|| {
+      clock <- Clock
+      clock.sleep(20)
+      out.yield("a: 20ms")
+      clock.sleep(30)
+      out.yield("a: 50ms")
+    })
+    b = tasks.start(|| {
+      clock <- Clock
+      clock.sleep(10)
+      out.yield("b: 10ms")
+      clock.sleep(20)
+      out.yield("b: 30ms")
+    })
+    a.join()
+    b.join()
+  }
+}
+
+fn main() {
+  start = Instant.from_unix_milliseconds(0)
+  (items, _) = State.run(start, || {
+    with TestClock {
+      merged |> Seq.take(3) |> Seq.to_list
+    }
+  })
+  dbg(items)
+  ()
+}
+```
+
+```console
+$ emela run
+["b: 10ms", "a: 20ms", "b: 30ms"]
+```
+
+When `Seq.take(3)` stops after the third value, closing the generator interrupts `merged`, which closes `Tasks()` and interrupts both the still-sleeping task `a` and the yielded task `b`.
 
 ## Summary
 

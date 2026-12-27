@@ -256,7 +256,7 @@ $ emela run
 (("a", "b"), ["10ms", "30ms", "20ms"], "fast", None)
 ```
 
-`Task.timeout` は `Clock` エフェクトを使うため、`TestClock` の下では仮想時刻で動作し一瞬で完了します。
+`Task.timeout` は別のタスク内で `Clock` を使って時間を測るため、`f` が待機を挟まない計算をしている間は時間切れになりません（`[task.combinators]`）。`f` が待たずに終われば `ms` ミリ秒を過ぎていても `Some` を返し、待たずに無限ループすれば `timeout` も返りません。また `TestClock` の下では仮想時刻で動作し、`f` がクロック上で待機する限り一瞬で終わりますが、`clock.sleep(0)` を繰り返し呼ぶタスクは仮想時刻が進まないため時間切れになりません。
 
 ## `Task.Background`
 
@@ -470,6 +470,54 @@ queue closed
 `Queue` の型引数はケイパビリティの使い方から推論されるほか、明示的に書くこともできます（`Queue[String](capacity: 2)`）。`Semaphore` と `Queue` はそれぞれの `with` のケイパビリティであるため、それらを使うタスクは必ずその `with` の内側（または同じ `with` 内で後ろ）に置かれた `Tasks()` や `Task.Background` に属することになり、スコープ終了後に使われることはありません。
 
 ジェネレータ（第 12 章）とタスクはそのまま組み合わせることもできます。`Generator` 本体の中で開始したタスクからジェネレータの `Yield` ケイパビリティに対して `out.yield(v)` を呼べば、生成された値が順番に待ち行列に入り、ジェネレータが閉じられるまで兄弟タスクも走り続けます（`[api.std.generator]`）。
+
+```emel
+import Std.Clock.{Clock, TestClock}
+import Std.Generator.{Yield}
+import Std.Instant
+import Std.Seq
+import Std.State.{State}
+import Std.Task.{Tasks}
+
+fn merged(out: use Yield[String, ()]) -> () uses { Clock } {
+  with tasks = Tasks() {
+    a = tasks.start(|| {
+      clock <- Clock
+      clock.sleep(20)
+      out.yield("a: 20ms")
+      clock.sleep(30)
+      out.yield("a: 50ms")
+    })
+    b = tasks.start(|| {
+      clock <- Clock
+      clock.sleep(10)
+      out.yield("b: 10ms")
+      clock.sleep(20)
+      out.yield("b: 30ms")
+    })
+    a.join()
+    b.join()
+  }
+}
+
+fn main() {
+  start = Instant.from_unix_milliseconds(0)
+  (items, _) = State.run(start, || {
+    with TestClock {
+      merged |> Seq.take(3) |> Seq.to_list
+    }
+  })
+  dbg(items)
+  ()
+}
+```
+
+```console
+$ emela run
+["b: 10ms", "a: 20ms", "b: 30ms"]
+```
+
+`Seq.take(3)` が 3 つ目の値で読み取りを止めると、ジェネレータのクローズが `merged` に割り込み、`Tasks()` を閉じて待機中のタスク `a` と `yield` で停止中のタスク `b` の両方をきれいに中断します。
 
 ## まとめ
 

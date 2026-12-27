@@ -66,7 +66,7 @@ Bob: 72
 
 `uses { Console }` can be left out, as in `greet`: the effects are always inferred when there is no `uses` (chapter 2), and the editor shows them. A function that calls `greet` or `report` uses `Console` too, and so on outwards, until a `with` provides it.
 
-The effects in a type are a set, as errors are: `uses { Console, Clock }`. A function with no effects in its type does not act on the world, apart from the debugging output of `dbg` (chapter 1), and its result depends only on its arguments.
+The effects in a type are a set, as errors are: `uses { Console, Clock }`. A function with no effects in its type (`uses {}`) does not act on the world — not even with `dbg`, which requires `Io` (`[lib.prelude]`) — and its result depends only on its arguments.
 
 Even after a `with` provides `SystemConsole` or `Platform()`, the `with` expression still carries the built-in host effect `Io` (`[effect.host-access]`): `Io` records that a computation may reach the host at all. Only program entries (`main`, tests, and entry adapters) provide `Io`, so a function whose type says `uses {}` cannot secretly print or touch the host by opening `SystemConsole` inside itself. By contrast, replacing `SystemConsole` with `TestConsole` inside `State.run` never touches the host and needs no `Io` either (chapter 8).
 

@@ -41,7 +41,7 @@
 
 16. 1 つのプログラム、3 つのターゲット：仕様が JS・WASM・ネイティブ間で同一に定めているもの、実装定義のもの、`EMELA_CC_ARGS`、各ターゲットでの枯渇、各ターゲットがまだサポートしていないもの。（`[target]`）
 17. 外部関数：`@external`、`pure fn`、ホスト型、境界型、`Io` と `External`、`Async`、`@export` とエントリアダプタ、`Rootstock`。（`[ext]`、`[effect.host-access]`、`[effect.external]`）
-18. Emela のコンパイル方法：特殊化と単相化、ステートマシンとジェネレータ、参照カウント。この章は現在の実装を説明するものであり、言語の保証ではありません。（`[target.impl-hint]`）
+18. Emela のコンパイル方法：特殊化と単相化、ステートマシンとジェネレータ、参照カウント、Emela 自身で書かれた共通ランタイム（`Rootstock.Kernel`・`Scheduler`・`Runtime`）。この章は現在の実装を説明するものであり、言語の保証ではありません。（`[target.impl-hint]`）
 
 ### 第 IV 部　ツール
 

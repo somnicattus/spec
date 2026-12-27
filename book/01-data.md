@@ -40,7 +40,7 @@ $ emela run
 3
 ```
 
-`dbg` is meant for debugging, and it is the one kind of output that is not part of the type of a function. Any other output is a side effect, and side effects are part of the type of a function in Emela, so printing properly waits for chapter 6.
+`dbg` is meant for debugging. It does not need a `with` handler because it only requires the built-in host effect `Io`, which `main` provides automatically (chapter 6); calling `dbg` still adds `Io` to the function's type, so it cannot be called where only pure functions are allowed. Proper output through `Console` waits for chapter 6.
 
 The value of the last expression of a function body is its result. `dbg` returns its argument, so a `main` that ends with `dbg(1 + 2)` would return `3`, and the compiler warns that the value is thrown away. The `()` at the end makes the result Unit, the value that carries nothing.
 
