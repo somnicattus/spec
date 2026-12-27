@@ -1,5 +1,7 @@
 # The Emela Programming Language
 
+**English** | [日本語](ja/README.md)
+
 A book that teaches Emela from the first program to the boundary with the host. It describes the 0.30 series of the language, as specified in [`spec/`](../spec/README.md).
 
 The book is informative. Where it and the specification disagree, the specification is right, and the book is to be fixed.
@@ -49,7 +51,7 @@ Chapters without a link are not written yet.
 
 ### Appendices
 
-- A. Coming from another language: Java; Haskell; Rust; Gleam; ZIO and Effect-TS; Koka, OCaml 5 and Effekt; languages with `async` and `await`; C, WASM and JS as targets; languages with similar aims. Each guide covers data, errors, effects, and suspension and concurrency.
+- A. Coming from another language: Java; Go; Haskell; Rust; Gleam; ZIO and Effect-TS; Koka, OCaml 5 and Effekt; languages with `async` and `await`; C, WASM and JS as targets; languages with similar aims. Each guide covers data, errors, effects, and suspension and concurrency.
 - B. What Emela does not have, and why. (`[intro.premises]`, `[error.not]`, `[type.not]`, `[trait.not]`)
 - C. Index of the sections of the specification that each chapter relies on.
 
@@ -57,13 +59,14 @@ Chapters without a link are not written yet.
 
 | If you know | Already familiar | New in Emela | Read |
 |---|---|---|---|
-| Java | Interfaces, dependency injection, checked exceptions | Data defined by its cases, no `while` or loops that mutate variables (`for` iterates over generators), no classes or inheritance | Introduction, all of Part I, then 12 to 14 |
-| Haskell | Algebraic data types, closures, type classes | Effects in place of monads, `Io` for host access, no higher-kinded types, errors outside the return type (no `Result` by default; experimental `option-error-operators` adds local conversion) | Introduction, 5, 6, Part II, Appendix B |
-| Rust | Enums with data, `match`, traits and `derive`, Option | Errors outside the return type (no `Result` or `?` by default; experimental `option-error-operators` adds local conversion), no ownership or borrowing, no mutable variables, effects | Introduction, 4 to 6, 9 to 13, 18 |
-| Gleam | Immutable values, no `while` or mutating loops, the pipe, custom types, a JS target | Errors outside the return type, effects and handlers, traits, generators and `for` | Introduction, 5, 6, 9, 10, 12, 13 |
-| JavaScript, TypeScript, Python, C#, Kotlin, Swift | `async` and `await` or `suspend fun`, generators, promises, cancellation | Suspension without marks on functions or calls, typed errors, effects | Introduction, all of Part I, then 10, 12, 13 |
-| ZIO, Effect-TS | Typed error and requirement channels, layers, fibers | Direct style, handlers as part of the language | Introduction, 5, 6, 10 to 13 |
-| Koka, OCaml 5, Effekt | Effect handlers | No exposed continuations or `resume` in user handlers (built-in `Generator` and `Tasks` instead), errors apart from effects, `init` and `release`, `Io` for host access, capabilities that cannot leak | Introduction, 5, 10 to 13, 18 |
+| Java | Interfaces, dependency injection, checked exceptions | Immutable algebraic data types without `null`, classes, or inheritance; no `while` or mutating loops (`for` iterates over generators); typed effects and handlers instead of DI containers | Introduction, all of Part I, then 9 to 14 |
+| Go | Composition without inheritance, explicit errors without exceptions, no implicit conversions or operator overloading, no `async`/`await` coloring, integrated toolchain (`fmt`, `test`, `doc`) | No `nil`, zero values, pointers, or mutable variables; algebraic data types and exhaustive `match`; errors in a separate type channel instead of a single `error` value; typed effects and handlers instead of `context.Context` and `defer`; single-threaded cooperative fibers | Introduction, all of Part I, then 9 to 14 |
+| Haskell | Algebraic data types, closures, type classes | Strict evaluation, effects in place of monads, `Io` for host access, no higher-kinded types, errors outside the return type (no `Result` by default; experimental `option-error-operators` adds local conversion) | Introduction, 5, 6, Part II, Appendix B |
+| Rust | Enums with data, `match`, traits and `derive`, `Option` | Errors outside the return type (no `Result` or `?` by default; experimental `option-error-operators` adds local conversion), automatic memory management (no ownership, borrowing, or mutable variables), effects and handler `init`/`release` instead of `Drop` | Introduction, 4 to 6, 9 to 13, 18 |
+| Gleam | Immutable values, no `while` or mutating loops, the pipe, custom types, a JS target | Errors outside the return type, effects and handlers (`init`/`release`), traits, generators and `for` | Introduction, 5, 6, 9 to 13 |
+| JavaScript, TypeScript, Python, C#, Kotlin, Swift | `async` and `await` or `suspend fun`, generators, promises or tasks, cancellation | Suspension without marks on functions or calls, immutable values without mutating loops, typed errors, effects and handlers | Introduction, all of Part I, then 10 to 13 |
+| ZIO, Effect-TS | Typed error and requirement channels, layers, fibers | Direct style, handlers as part of the language, capabilities statically scoped to `with` | Introduction, 5, 6, 10 to 14 |
+| Koka, OCaml 5, Effekt | Effect handlers | No exposed continuations or `resume` in user handlers (built-in `Generator` and `Tasks` instead), errors apart from effects, `init` and `release`, `Io` for host access, and (unlike OCaml 5) statically tracked effects and capability scoping | Introduction, 5, 10 to 13, 18 |
 | C, WASM, JS as targets | Output formats, host interfaces | How effects meet the host | Introduction, 1 to 6, Part III |
 
 ### Suspension and concurrency
@@ -76,15 +79,30 @@ Most readers arrive with a model of waiting and concurrency that differs from Em
 - A task is started only in `Tasks` or `Task.Background`, and ends before the `with` that started it does. There is no function that interrupts a single task.
 - Closing code that is no longer needed interrupts it (`interrupted`). When nothing can run and nothing can wake what waits, it is *exhaustion*, a defect (`deadlock` detected locally by the innermost `with`, or host non-completion detected globally by the runtime) that lists what each task waits for.
 
+#### Lightweight threads vs. cooperative execution
+
+Readers coming from Go (goroutines), Java (virtual threads), Haskell (`forkIO`), or Gleam on the BEAM (processes) are already used to concurrency without `async`/`await` coloring and to runtime-managed lightweight execution units. Emela's fibers share that lack of syntax, but differ in how they execute:
+
+| Aspect | Lightweight threads (Go, Java virtual threads, Haskell, BEAM) | Cooperative fibers in Emela (`[task.basic]`) |
+|---|---|---|
+| Execution model | Multiplexed onto OS threads (M:N); CPU work runs in parallel across cores | Single-threaded; speeds up overlapping waits, not pure CPU work (`[task.parallel]`) |
+| Switching and fairness | Preemptive or fairness-yielding; interleaving is non-deterministic | Strictly cooperative with no fairness yields; switches only on a wait that is not ready, in FIFO order |
+| Atomicity and state | Preemption and parallel cores require locks, atomics, channels, STM, or isolated heaps | Any stretch without a suspending call runs atomically; no locks; `Immediate` guarantees atomicity in types |
+| Suspension in types | Blocking calls are not distinguished in function types (aside from general `IO` in Haskell) | Whether a call may suspend is tracked in `R` (`Immediate` vs. suspending effects, and `Async` for host waits) without marking calls |
+| Lifetime and deadlock | Often unstructured by default (`go`, `forkIO`, `spawn`); deadlocks may hang silently or fail only globally | Always bounded by `Tasks` or `Task.Background`; local and global exhaustion is a defect listing what each task waits for |
+
+#### By language
+
 | If you know | What you use there | What to look for in Emela |
 |---|---|---|
-| Java | Threads, virtual threads, executors, locks | One thread and no locks; tasks bounded by a `with`; deadlocks reported as a defect |
-| Haskell | `IO`, `forkIO`, `async`, STM | Waiting as an effect operation, not a monad; atomic stretches between suspension points instead of transactions |
-| Rust | `async fn`, `.await`, futures, an executor, `Send` | No coloring of functions; the runtime is part of the program; nothing is shared between threads |
-| Gleam | Processes and messages on the BEAM | Tasks joined for their results and `Queue` instead of processes with mailboxes |
-| ZIO, Effect-TS | Fibers, `fork`, interruption, scopes, Deferred, Semaphore, Queue | The same tools in direct style (`Tasks`, `Semaphore`, `Queue`; no `Deferred`); no `fork` outside a group, no function to interrupt one fiber |
-| Koka, OCaml 5, Effekt | Schedulers and async written as handlers with `resume` | No `resume` in user handlers; `Generator` and `Tasks` are built-in suspending handlers, and `Async` is only for `@external suspend fn` |
-| `async` and `await` languages | Promises or tasks, `await` at each call, cancellation tokens | Calls without `await`; interruption on closing with releases run on the way out, and exhaustion as a defect |
+| Java | OS threads, virtual threads (M:N parallel), executors, locks | Single-threaded cooperative fibers (no parallelism, no preemption, no locks); tasks always bounded by `with`; local and global exhaustion (`deadlock`) reported as a defect |
+| Go | Goroutines (M:N parallel), channels, `select`, mutexes, `context.Context` cancellation | Also no function coloring, but single-threaded cooperative fibers (no parallelism, no preemption, no locks); `Tasks` / `Task.Background` instead of free `go` calls; `join` and `Queue` instead of channels; local and global exhaustion (`deadlock`) as a defect |
+| Haskell | `IO`, parallel green threads (`forkIO`), `async`, STM | Waiting as an effect operation, not a monad; single-threaded cooperative fibers instead of parallel green threads, giving atomic stretches between suspension points without transactions |
+| Rust | `async fn`, `.await`, futures, multi-threaded executors, `Send`, synchronous `Drop` | No coloring of functions; the runtime is part of the program; single-threaded (no `Send` or cross-thread sharing); interruption runs `release` (which may suspend) instead of dropping futures |
+| Gleam | Preemptive parallel processes and mailboxes on the BEAM (or JS promises on the JS target) | Same single-threaded cooperative fiber model on every target; structured tasks joined for their results and `Queue` instead of isolated processes with mailboxes |
+| ZIO, Effect-TS | Fibers (parallel on JVM in ZIO, single-threaded in Effect-TS) with fairness yields, `fork`, interruption, scopes, `Deferred`, `Semaphore`, `Queue` | Same tools in direct style (`Tasks`, `Task.Background`, `Semaphore`, `Queue`; no `Deferred`); single-threaded with no fairness yields and FIFO order; no `fork` outside a group, no function to interrupt one fiber |
+| Koka, OCaml 5, Effekt | Schedulers and async written as handlers with `resume` (plus OCaml 5 domains for parallelism) | No `resume` in user handlers; `Generator` and `Tasks` are built-in suspending handlers on one thread, and `Async` is only for `@external suspend fn` |
+| `async` and `await` languages | `async`/`await` or `suspend fun`, promises or tasks, cancellation tokens or structured scopes | No marks on functions or calls; single-threaded cooperative fibers with no fairness yields; interruption on closing with `release` run on the way out, and exhaustion as a defect |
 
 ## Writing the book
 
