@@ -68,7 +68,7 @@ Bob: 72
 
 型の中のエフェクトはエラーと同じく集合です（`uses { Console, Clock }`）。型にエフェクトを持たない関数（`uses {}`）は外の世界に一切働きかけることがなく――デバッグ出力の `dbg` も `Io` を要求します（`[lib.prelude]`）――その結果は引数のみによって決まります。
 
-`with` で `SystemConsole` や `Platform()` を提供した後も、その `with` 式には組み込みのホストエフェクト `Io` が残ります（`[effect.host-access]`）。`Io` は、計算がホストに到達し得ることを示す印です。`Io` を提供するのはプログラムのエントリ（`main`、テスト、エントリアダプタ）だけなので、型に `uses {}` と書いた関数は内部で `SystemConsole` を開いてこっそり出力したりホストに触れたりできません。一方、`State.run` の中で `SystemConsole` を `TestConsole` に差し替えればホストに一切触れないため、`Io` すら必要としません（第 8 章）。
+`with` で `SystemConsole` や `Platform()` を提供した後も、その `with` 式には組み込みのホストエフェクト `Io` が残ります（`[effect.host-access]`）。`Io` は、計算がホストに到達し得ることを示す印です。`Io` を提供するのはプログラムのエントリ（`main`、テスト、エントリアダプタ）だけなので、型に `uses {}` と書いた関数は内部で `SystemConsole` を開いてこっそり出力したりホストに触れたりできません。一方、`State([])` と組み合わせて `SystemConsole` を `TestConsole` に差し替えればホストに一切触れないため、`Io` すら必要としません（第 8 章）。
 
 `List.each` は関数の作用のために各要素へ関数を呼び出します（第 4 章）。ここの無名関数は出力を行うため、`List.each` の呼び出しも `Console` を使います。引数として渡した関数のエフェクトは、エラーと同じく呼び出し側へそのまま伝わります（第 3 章）。
 
@@ -135,11 +135,11 @@ fn countdown(from: Int) {
 }
 
 fn main() {
-  (_, lines) = State.run([], || {
-    with Platform(), TestConsole {
-      countdown(3)
-    }
-  })
+  lines = with Platform(), State([]), TestConsole {
+    countdown(3)
+    st <- State[List[String]]
+    st.get()
+  }
   dbg(lines)
   ()
 }
@@ -150,7 +150,7 @@ $ emela run
 ["3", "2", "1", "go"]
 ```
 
-`with Platform(), TestConsole` は、`Clock` などは `Platform()` から、`Console` は `TestConsole` から提供します。`TestConsole` はどこにも出力せず、出力された各行を `State` エフェクトで保持するリストへ追加します。`State.run([], || ...)` は空リストを初期値として関数を実行し、関数の結果と最終的なリストを返します。`countdown` 自体は一切変更しておらず、各行の間では本物の時計で待機しています。
+`with Platform(), State([]), TestConsole` は、`Clock` などは `Platform()` から、`Console` は `TestConsole` から提供します。`TestConsole` はどこにも出力せず、出力された各行を `State` エフェクトで保持するリストへ追加します。`State([])` が空リストを初期値として状態を開き、ブロックの末尾で `st <- State[List[String]]` が最終的なリストを取り出します。`countdown` 自体は一切変更しておらず、各行の間では本物の時計で待機しています。
 
 このようにして、エフェクトを使うコードとそれをどう実行するか決めるコードが分離されます。テストも同じ仕組みを使って、コンソールや時計やデータベースを自分で制御できるハンドラに差し替えます（第 8 章）。手動で何かを渡す必要はありません。ハンドラは `with` の中で呼び出されるあらゆる関数へ、どれほど深い階層であっても届きます。
 

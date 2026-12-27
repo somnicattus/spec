@@ -144,43 +144,48 @@ error[E4301]: effects `Console`, `Clock` are not provided in test function `need
 - `TestClock` は仮想時刻を `State` で保持します。`sleep` はプログラム内で他に実行できるものがなくなるまでだけ待ち、その時点で時計が最も早いスリープの時刻まで進んでそれを起こします。1 時間スリープするテストも一瞬で終わります。
 - `TestStdin`、`TestStdout`、`TestStderr` はプロセスの標準ストリームの代わりになります。
 
-これらのハンドラは記録する内容を `State` エフェクトに保持するため、それぞれ `State.run` の中で使います。`State.run` は `State` を提供し、結果と並べて最終状態を返します（第 6 章）。2 つ使う場合は、`State.run` を 2 重に入れ子にします。次のテストは `test/countdown_test.emel` に置きます。
+これらのハンドラは記録する内容を `State` エフェクトに保持するため、同じ `with` 内に `State(...)` 項目を並べて提供し、テストの末尾でエフェクトエイリアスから最終状態を読み取ります（第 6 章、`[effect.state]`）。次のテストは `test/countdown_test.emel` に置きます。
 
 ```emel
 import Countdown
 import Std.Clock.{TestClock}
 import Std.Console.{TestConsole}
 import Std.Instant
+import Std.Instant.{Instant}
 import Std.State.{State}
 
 @test
 fn prints_each_second() {
   start = Instant.from_unix_milliseconds(0)
-  ((_, lines), _) = State.run(start, || {
-    State.run([], || {
-      with TestClock, TestConsole {
-        Countdown.countdown(3)
-      }
-    })
-  })
-  assert lines == ["3 seconds", "2 seconds", "1 second", "liftoff"]
+  with (
+    State(start),
+    TestClock,
+    State([]),
+    TestConsole,
+  ) {
+    Countdown.countdown(3)
+    lines <- State[List[String]]
+    assert lines.get() == ["3 seconds", "2 seconds", "1 second", "liftoff"]
+  }
 }
 
 @test
 fn takes_three_seconds() {
   start = Instant.from_unix_milliseconds(0)
-  (_, end) = State.run(start, || {
-    State.run([], || {
-      with TestClock, TestConsole {
-        Countdown.countdown(3)
-      }
-    })
-  })
-  assert Instant.to_unix_milliseconds(end) == 3000
+  with (
+    State(start),
+    TestClock,
+    State([]),
+    TestConsole,
+  ) {
+    Countdown.countdown(3)
+    now <- State[Instant]
+    assert Instant.to_unix_milliseconds(now.get()) == 3000
+  }
 }
 ```
 
-外側の `State.run` が `TestClock` 用の時刻を保持し、内側の `State.run` が `TestConsole` 用の出力行を保持します。それぞれのテストは `countdown` を一切変更せず、何も引数として渡さずに、`countdown` が何をしたか（出力した行と費やした時間）を観測しています。`TestClock` も `TestConsole` もホストに到達しないため、テスト対象の実行は `Io` も `Async` も要求しません（`[effect.host-access]`、`[effect.state]`）。2 つのテストを合わせても 1 秒よりずっと短い時間で終わります。
+`State(start)` が `TestClock` 用の時刻を保持し、`State([])` が `TestConsole` 用の出力行を保持します（型引数が `Instant` と `List[String]` で異なるため、1 つの `with` に並べても衝突しません）。それぞれのテストは `countdown` を一切変更せず、何も引数として渡さずに、`countdown` が何をしたか（出力した行と費やした時間）を観測しています。`TestClock` も `TestConsole` もホストに到達しないため、テスト対象の実行は `Io` も `Async` も要求しません（`[effect.host-access]`、`[effect.state]`）。2 つのテストを合わせても 1 秒よりずっと短い時間で終わります。
 
 同じパターンは独自のエフェクトにもそのままスケールします。たとえばデータベース用の独自エフェクトを宣言するアプリケーションでは、テスト用のハンドラも宣言して通常はレイヤにまとめ、テストでは `with AppTest() { ... }` の下でコードを実行します（第 10 章）。
 
@@ -208,7 +213,7 @@ launch/
 
 - テストは `@test` が付いたパラメータなしの関数で、`emela test` がすべてを実行します。`False` になる `assert` は両辺の値を表示してテストを失敗させます。
 - テストは、失敗した `assert`、処理されないエラー、その他の欠陥のいずれかによって失敗します。残りのテストは引き続き実行されます。
-- テストはテスト対象コードのエフェクトをすべて提供します。`TestConsole` や `TestClock` などのテストハンドラはコードの振る舞いを `State` に記録し、`State.run` で取り出せます。
+- テストはテスト対象コードのエフェクトをすべて提供します。`TestConsole` や `TestClock` などのテストハンドラは、同じ `with` 内に並べた `State(...)` にコードの振る舞いを記録します。
 - テストはコードと同じ場所に置くことも（非公開関数が見える）、`test/` 以下に置くことも（公開名だけが見える）できます。
 
 ## 第 I 部の終わり

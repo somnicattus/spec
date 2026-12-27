@@ -125,6 +125,7 @@ error[E4302]: effect `Clock` may suspend, but `R` of `run_immediate` must be `Im
 import Std.Clock.{Clock, TestClock}
 import Std.Console.{Console, SystemConsole}
 import Std.Instant
+import Std.Instant.{Instant}
 import Std.State.{State}
 import Std.Task.{Tasks}
 
@@ -139,15 +140,15 @@ fn fetch(name: String, ms: Int) -> String uses { Clock, Console } {
 fn main() {
   start = Instant.from_unix_milliseconds(0)
   with SystemConsole {
-    (pair, end) = State.run(start, || {
-      with TestClock {
-        with tasks = Tasks() {
-          a = tasks.start(|| fetch("user", 100))
-          b = tasks.start(|| fetch("orders", 40))
-          (a.join(), b.join())
-        }
+    (pair, end) = with State(start), TestClock {
+      pair = with tasks = Tasks() {
+        a = tasks.start(|| fetch("user", 100))
+        b = tasks.start(|| fetch("orders", 40))
+        (a.join(), b.join())
       }
-    })
+      now <- State[Instant]
+      (pair, now.get())
+    }
     console <- Console
     console.print_line("pair: #{pair}, elapsed: #{Instant.to_unix_milliseconds(end)}ms")
   }
@@ -237,15 +238,13 @@ fn slow(label: String, ms: Int) -> String uses { Clock } {
 
 fn main() {
   start = Instant.from_unix_milliseconds(0)
-  (summary, _) = State.run(start, || {
-    with TestClock {
-      pair = Task.both(|| slow("a", 50), || slow("b", 30))
-      mapped = Task.map([10, 30, 20], |ms| slow("#{ms}ms", ms))
-      winner = Task.race([|| slow("slow", 100), || slow("fast", 20)])
-      timed = Task.timeout(50, || slow("late", 200))
-      (pair, mapped, winner, timed)
-    }
-  })
+  summary = with State(start), TestClock {
+    pair = Task.both(|| slow("a", 50), || slow("b", 30))
+    mapped = Task.map([10, 30, 20], |ms| slow("#{ms}ms", ms))
+    winner = Task.race([|| slow("slow", 100), || slow("fast", 20)])
+    timed = Task.timeout(50, || slow("late", 200))
+    (pair, mapped, winner, timed)
+  }
   dbg(summary)
   ()
 }
@@ -407,52 +406,48 @@ import Std.Task.{Tasks}
 
 fn main() {
   start = Instant.from_unix_milliseconds(0)
-  with SystemConsole {
+  with SystemConsole, State(start), TestClock {
     console <- Console
-    (_, _) = State.run(start, || {
-      with TestClock {
-        # Queue(capacity: 1)：1 回限りの受け渡し
-        with ready = Queue(capacity: 1), tasks = Tasks() {
-          _ = tasks.start(|| {
-            clock <- Clock
-            clock.sleep(10)
-            _ = ready.try_offer(8080)
-            ()
-          })
-          port = ready.take() escape {
-            QueueClosed -> panic("never closed")
-          }
-          console.print_line("listening on #{port}")
-        }
-
-        # Semaphore：同時実行数の制限
-        with limit = Semaphore(permits: 2) {
-          results = Task.map([1, 2, 3, 4], |id| {
-            Semaphore.with_permit(limit, || {
-              clock <- Clock
-              clock.sleep(10)
-              id * 10
-            })
-          })
-          console.print_line("results: #{results}")
-        }
-
-        # Queue：クローズ付き有界 FIFO
-        with jobs = Queue(capacity: 2), tasks = Tasks() {
-          _ = tasks.start(|| {
-            List.each(["a", "b", "c"], |item| jobs.offer(item))
-            jobs.close()
-          })
-          loop drain() {
-            item = jobs.take()
-            console.print_line("job: #{item}")
-            drain()
-          } escape {
-            QueueClosed -> console.print_line("queue closed")
-          }
-        }
+    # Queue(capacity: 1)：1 回限りの受け渡し
+    with ready = Queue(capacity: 1), tasks = Tasks() {
+      _ = tasks.start(|| {
+        clock <- Clock
+        clock.sleep(10)
+        _ = ready.try_offer(8080)
+        ()
+      })
+      port = ready.take() escape {
+        QueueClosed -> panic("never closed")
       }
-    })
+      console.print_line("listening on #{port}")
+    }
+
+    # Semaphore：同時実行数の制限
+    with limit = Semaphore(permits: 2) {
+      results = Task.map([1, 2, 3, 4], |id| {
+        Semaphore.with_permit(limit, || {
+          clock <- Clock
+          clock.sleep(10)
+          id * 10
+        })
+      })
+      console.print_line("results: #{results}")
+    }
+
+    # Queue：クローズ付き有界 FIFO
+    with jobs = Queue(capacity: 2), tasks = Tasks() {
+      _ = tasks.start(|| {
+        List.each(["a", "b", "c"], |item| jobs.offer(item))
+        jobs.close()
+      })
+      loop drain() {
+        item = jobs.take()
+        console.print_line("job: #{item}")
+        drain()
+      } escape {
+        QueueClosed -> console.print_line("queue closed")
+      }
+    }
   }
 }
 ```
@@ -502,11 +497,9 @@ fn merged(out: use Yield[String, ()]) -> () uses { Clock } {
 
 fn main() {
   start = Instant.from_unix_milliseconds(0)
-  (items, _) = State.run(start, || {
-    with TestClock {
-      merged |> Seq.take(3) |> Seq.to_list
-    }
-  })
+  items = with State(start), TestClock {
+    merged |> Seq.take(3) |> Seq.to_list
+  }
   dbg(items)
   ()
 }

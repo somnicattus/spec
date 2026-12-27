@@ -86,11 +86,11 @@ fn register(id: String, name: String) -> Option[String] uses { Store } {
 }
 
 fn main() {
-  (found, final_map) = State.run(Map.empty(), || {
-    with MemoryStore {
-      register("u1", "Ada")
-    }
-  })
+  (found, final_map) = with State(Map.empty()), MemoryStore {
+    found = register("u1", "Ada")
+    st <- State[Map[String, String]]
+    (found, st.get())
+  }
   dbg(found)
   dbg(Map.to_list(final_map))
   ()
@@ -104,8 +104,8 @@ Some("Ada")
 ```
 
 - `State[S]` provides `get() -> S`, `set(value: S) -> ()`, and `update(f: fn(S) -> S) -> ()`. Because `f` in `update` is pure, `update` runs atomically even when tasks share the state (chapter 13).
-- `State.run(initial, body)` provides `State[S]` to `body` and returns `(result, final_state)`, removing `State[S]` from `R`. If `body` fails with an error, the state is discarded and only the error propagates; to keep the state on failure, `escape` inside `body`.
-- Effects with different type arguments are distinct in `R`: `State[Int]` and `State[String]` do not collide. To keep two states of the same underlying type apart, wrap them in distinct single-field types (`type Hits(n: Int)`, `type Misses(n: Int)`).
+- `with State(initial) { body }` opens a `State[S]` by name (removing `State[S]` from `R`), and `with st = State(initial) { body }` binds it as a capability `use State[S]` (`[effect.state]`). The state ends when the `with` ends; if `body` fails with an error, the state is discarded and only the error propagates (to keep the state on failure, `escape` inside `body`).
+- Effects with different type arguments are distinct in `R`: `State[Int]` and `State[String]` do not collide. To keep two states of the same underlying type apart, open them as named items (`with hits = State(0), misses = State(0)`) or wrap them in distinct single-field types (`type Hits(n: Int)`, `type Misses(n: Int)`).
 
 ## Named `with` items and capability types `use E`
 
@@ -336,7 +336,7 @@ An effect alias (`log <- Logger`) behaves differently: it is not a capability of
 
 - `effect` declares operations (optionally with `fails`, never `uses`) and optional handler members. `handler Name(fields): Effect` implements them with plain `fn` (even for `suspend fn` operations); its requirements are inferred from `init`, `release`, and its operation bodies, and handlers that reach the host leave `Io` in `R`.
 - Items in `with` or `layer` that initialize, run, or open something take parentheses (`AppLogger()`, `Platform()`, `Vault.Open(...)`); stateless handlers with only operations and inner handlers (`SystemConsole`, `MemoryStore`) do not.
-- Mutable state lives in `State[S]`, run with `State.run(initial, body)`. Stateful and test handlers require `State[S]`.
+- Mutable state lives in `State[S]`, opened with `with State(initial)` or `with st = State(initial)`. Stateful and test handlers require `State[S]`.
 - A named `with` item (`with x = H`) binds a capability value of type `use E` and does not provide `E` by name. Capabilities can be passed to functions, narrowed (`use E1 + E2` to `use E1`), opened via handler members (`x = E.M(...)`), and passed to a handler's `init` (entering `captures(H)` in the `R` of its `with`).
 - `layer` bundles handlers, handler members, and other layers, and may take parameters (including `use E` capabilities). Initialization order follows item requirements, and a later item in a `with` overrides a handler from a layer.
 - A capability cannot escape the `with` that created it, whether directly, in a data structure, in an error, or captured by a closure.

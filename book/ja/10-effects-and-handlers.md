@@ -86,11 +86,11 @@ fn register(id: String, name: String) -> Option[String] uses { Store } {
 }
 
 fn main() {
-  (found, final_map) = State.run(Map.empty(), || {
-    with MemoryStore {
-      register("u1", "Ada")
-    }
-  })
+  (found, final_map) = with State(Map.empty()), MemoryStore {
+    found = register("u1", "Ada")
+    st <- State[Map[String, String]]
+    (found, st.get())
+  }
   dbg(found)
   dbg(Map.to_list(final_map))
   ()
@@ -104,8 +104,8 @@ Some("Ada")
 ```
 
 - `State[S]` は `get() -> S`、`set(value: S) -> ()`、`update(f: fn(S) -> S) -> ()` を提供します。`update` の `f` は純粋であるため、複数のタスクが状態を共有している場合でも `update` はアトミックに実行されます（第 13 章）。
-- `State.run(initial, body)` は `body` に `State[S]` を提供して `(result, final_state)` を返し、`R` から `State[S]` を取り除きます。`body` がエラーで失敗すると状態は破棄され、エラーだけが伝播します。失敗時にも状態を保持したい場合は、`body` の中で `escape` します。
-- 型引数が異なるエフェクトは `R` の中で別物として区別されます。`State[Int]` と `State[String]` は衝突しません。同じ基底型を持つ 2 つの状態を区別したい場合は、別々の 1 フィールド型でラップします（`type Hits(n: Int)`、`type Misses(n: Int)`）。
+- `with State(initial) { body }` は `State[S]` を名前で提供して `R` から `State[S]` を取り除き、`with st = State(initial) { body }` は `use State[S]` ケイパビリティとして束縛します（`[effect.state]`）。状態は `with` の終了とともに終わり、`body` がエラーで失敗すると破棄されてエラーだけが伝播します（失敗時にも状態を保持したい場合は `body` の中で `escape` します）。
+- 型引数が異なるエフェクトは `R` の中で別物として区別されます。`State[Int]` と `State[String]` は衝突しません。同じ基底型を持つ 2 つの状態を区別したい場合は、名前付き項目として開く（`with hits = State(0), misses = State(0)`）か、別々の 1 フィールド型でラップします（`type Hits(n: Int)`、`type Misses(n: Int)`）。
 
 ## 名前付き `with` 項目とケイパビリティ型 `use E`
 
@@ -336,7 +336,7 @@ error[E4405]: capability `log` leaves the `with` that made it
 
 - `effect` は操作（任意で `fails` を持ち、`uses` は持てない）と任意のハンドラメンバを宣言します。`handler Name(fields): Effect` がそれらを通常の `fn` で実装し（`suspend fn` 操作も同様）、その要件は `init`、`release`、および操作本体から推論されます。ホストに到達するハンドラは `R` に `Io` を残します。
 - `with` や `layer` の項目のうち、初期化・実行・リソース確保を行うものには括弧を付け（`AppLogger()`、`Platform()`、`Vault.Open(...)`）、操作と内部ハンドラのみを持つ状態なしハンドラ（`SystemConsole`、`MemoryStore`）には付けません。
-- 可変な状態は `State[S]` に置き、`State.run(initial, body)` で実行します。状態を持つハンドラやテストハンドラは `State[S]` を要件とします。
+- 可変な状態は `State[S]` に置き、`with State(initial)` または `with st = State(initial)` で開きます。状態を持つハンドラやテストハンドラは `State[S]` を要件とします。
 - 名前付き `with` 項目（`with x = H`）は `use E` 型のケイパビリティ値を束縛し、`E` を名前では提供しません。ケイパビリティは関数に渡したり、狭めたり（`use E1 + E2` から `use E1`）、ハンドラメンバ経由で開いたり（`x = E.M(...)`）、ハンドラの `init` に渡したり（`with` の `R` に `captures(H)` として入る）できます。
 - `layer` はハンドラ、ハンドラメンバ、他のレイヤを束ね、パラメータ（`use E` ケイパビリティを含む）も取れます。初期化順は項目の要件に従い、`with` の後ろに並べた項目はレイヤ内のハンドラを上書きします。
 - ケイパビリティは、直接・データ構造内・エラー内・クロージャのキャプチャのいずれであっても、自分を作った `with` の外へ漏洩できません。

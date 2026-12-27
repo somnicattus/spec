@@ -25,7 +25,7 @@
 5. [エラー](05-errors.md)：`error`、`fail`、`fails` 節、`escape`、引数として渡す関数のエラー、`Option` とエラーの使い分け、`main` に到達したエラー、欠陥。（`[error]`、`[dyn.error]`、`[lib.api-rules]`）
 6. [エフェクトを使う](06-using-effects.md)：エフェクトエイリアス `x <- E` と操作、`uses`、`with`、ホストエフェクト `Io`、標準ライブラリのハンドラとレイヤ `Platform()`・`Process()`、ハンドラの差し替え、関数値のエフェクト、待機する呼び出し。（`[effect.use]`、`[effect.with]`、`[effect.host-access]`、`[lib.layers]`）
 7. [モジュールとパッケージ](07-modules.md)：モジュールとしてのファイル、`import`、`pub`、`opaque`、Pome、依存関係とロック、`@external` の許可、ライブラリのバージョン検査。（`[module]`、`[pome.overview]`、`[cmd.pome]`）
-8. [テスト](08-testing.md)：`@test`、`assert` とそのレポート、失敗のテスト、`State.run` 内のテストハンドラ、仮想時刻、テストルート、`emela test`。（`[test]`、`[cmd.test]`、`[api.test-handlers]`）
+8. [テスト](08-testing.md)：`@test`、`assert` とそのレポート、失敗のテスト、`State` と組み合わせるテストハンドラ、仮想時刻、テストルート、`emela test`。（`[test]`、`[cmd.test]`、`[api.test-handlers]`）
 
 ### 第 II 部　基盤
 

@@ -25,7 +25,7 @@ Chapters without a link are not written yet.
 5. [Errors](05-errors.md): `error`, `fail`, the `fails` clause, `escape`, errors of functions passed as arguments, choosing between an Option and an error, errors that reach `main`, and defects. (`[error]`, `[dyn.error]`, `[lib.api-rules]`)
 6. [Using effects](06-using-effects.md): effect aliases `x <- E` and operations, `uses`, `with`, the host effect `Io`, the handlers and the layers `Platform()` and `Process()` of the standard library, replacing a handler, effects of function values, and calls that wait. (`[effect.use]`, `[effect.with]`, `[effect.host-access]`, `[lib.layers]`)
 7. [Modules and packages](07-modules.md): files as modules, `import`, `pub`, `opaque`, Pomes, dependencies and the lock, `@external` permissions, and checking the versions of a library. (`[module]`, `[pome.overview]`, `[cmd.pome]`)
-8. [Testing](08-testing.md): `@test`, `assert` and its report, testing failures, test handlers in `State.run`, virtual time, the test root, and `emela test`. (`[test]`, `[cmd.test]`, `[api.test-handlers]`)
+8. [Testing](08-testing.md): `@test`, `assert` and its report, testing failures, test handlers with `State`, virtual time, the test root, and `emela test`. (`[test]`, `[cmd.test]`, `[api.test-handlers]`)
 
 ### Part II. The foundation
 

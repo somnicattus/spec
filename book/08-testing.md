@@ -144,43 +144,48 @@ Running `countdown` under `SystemConsole` and `SystemClock` would work, but the 
 - `TestClock` keeps a virtual time in a State. `sleep` waits only until nothing else in the program can run; then the clock moves forward to the time of the earliest sleep and wakes it. A test that sleeps for an hour finishes at once.
 - `TestStdin`, `TestStdout` and `TestStderr` stand in for the standard streams of the process.
 
-The handlers keep what they record in the State effect, so each is used inside `State.run`, which provides the State and returns its final value next to the result (chapter 6). With two of them, there are two `State.run`s, one inside the other. This test is in `test/countdown_test.emel`:
+The handlers keep what they record in the `State` effect, so each is listed together with a `State(...)` item in the same `with`, and the test reads the final value through an effect alias (chapter 6, `[effect.state]`). This test is in `test/countdown_test.emel`:
 
 ```emel
 import Countdown
 import Std.Clock.{TestClock}
 import Std.Console.{TestConsole}
 import Std.Instant
+import Std.Instant.{Instant}
 import Std.State.{State}
 
 @test
 fn prints_each_second() {
   start = Instant.from_unix_milliseconds(0)
-  ((_, lines), _) = State.run(start, || {
-    State.run([], || {
-      with TestClock, TestConsole {
-        Countdown.countdown(3)
-      }
-    })
-  })
-  assert lines == ["3 seconds", "2 seconds", "1 second", "liftoff"]
+  with (
+    State(start),
+    TestClock,
+    State([]),
+    TestConsole,
+  ) {
+    Countdown.countdown(3)
+    lines <- State[List[String]]
+    assert lines.get() == ["3 seconds", "2 seconds", "1 second", "liftoff"]
+  }
 }
 
 @test
 fn takes_three_seconds() {
   start = Instant.from_unix_milliseconds(0)
-  (_, end) = State.run(start, || {
-    State.run([], || {
-      with TestClock, TestConsole {
-        Countdown.countdown(3)
-      }
-    })
-  })
-  assert Instant.to_unix_milliseconds(end) == 3000
+  with (
+    State(start),
+    TestClock,
+    State([]),
+    TestConsole,
+  ) {
+    Countdown.countdown(3)
+    now <- State[Instant]
+    assert Instant.to_unix_milliseconds(now.get()) == 3000
+  }
 }
 ```
 
-The outer `State.run` holds the time for `TestClock`, and the inner one holds the lines for `TestConsole`. Each test sees what `countdown` did, the lines it printed and the time it spent, without a change to `countdown` and without passing it anything. Because neither `TestClock` nor `TestConsole` reaches the host, the tested code requires neither `Io` nor `Async` (`[effect.host-access]`, `[effect.state]`). Both tests together run in well under a second.
+`State(start)` holds the time for `TestClock`, and `State([])` holds the lines for `TestConsole` (because their type arguments differ — `Instant` vs. `List[String]` — both live in the same `with` without colliding). Each test sees what `countdown` did, the lines it printed and the time it spent, without a change to `countdown` and without passing it anything. Because neither `TestClock` nor `TestConsole` reaches the host, the tested code requires neither `Io` nor `Async` (`[effect.host-access]`, `[effect.state]`). Both tests together run in well under a second.
 
 The same pattern scales to effects of your own. An application that declares its own effects, say for a database, also declares handlers for its tests, usually bundled in a layer, and a test runs the code under `with AppTest() { ... }` (chapter 10).
 
@@ -208,7 +213,7 @@ Helpers for assertions, generators of test data and property testing are not in 
 
 - A test is a function with `@test` and no parameters; `emela test` runs all of them. An `assert` that is `False` fails the test, with both sides shown.
 - A test fails on a failed `assert`, an unhandled error, or any other defect. The other tests still run.
-- A test provides all the effects of the code it tests. Test handlers such as `TestConsole` and `TestClock` record what the code does, in a State that `State.run` returns.
+- A test provides all the effects of the code it tests. Test handlers such as `TestConsole` and `TestClock` record what the code does in a `State(...)` item listed alongside them in `with`.
 - Tests can sit next to the code, where they see private functions, or under `test/`, where they see only public ones.
 
 ## The end of Part I

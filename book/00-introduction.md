@@ -105,12 +105,11 @@ fn main() {
 # A test runs the same code with a handler that records what it prints.
 @test
 fn prints_the_total() {
-  (_, lines) = State.run([], || {
-    with TestConsole {
-      receipt(["tea", "tea"])
-    }
-  })
-  assert lines == ["2 items: 600 yen"]
+  with State([]), TestConsole {
+    receipt(["tea", "tea"])
+    lines <- State[List[String]]
+    assert lines.get() == ["2 items: 600 yen"]
+  }
 }
 ```
 

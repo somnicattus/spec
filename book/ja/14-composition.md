@@ -132,11 +132,9 @@ layer App {
 }
 
 fn main() {
-  (account, _) = State.run(Map.empty(), || {
-    with App() {
-      sign_up("u1", "Ada")
-    }
-  })
+  account = with State(Map.empty()), App() {
+    sign_up("u1", "Ada")
+  }
   dbg(account)
   ()
 }
@@ -204,17 +202,17 @@ fn load_pair(a: String, b: String) -> (Option[String], Option[String]) uses { St
 }
 
 fn main() {
-  ((result, reads), _) = State.run(Map.empty(), || {
-    State.run(Reads(count: 0), || {
-      with raw = MemoryStore {
-        with CountingStore(inner: raw) {
-          store <- Store
-          store.put("x", "1")
-          load_pair("x", "y")
-        }
+  (result, reads) = with State(Map.empty()), State(Reads(count: 0)) {
+    result = with raw = MemoryStore {
+      with CountingStore(inner: raw) {
+        store <- Store
+        store.put("x", "1")
+        load_pair("x", "y")
       }
-    })
-  })
+    }
+    st <- State[Reads]
+    (result, st.get())
+  }
   dbg(result)
   dbg(reads)
   ()

@@ -68,7 +68,7 @@ Bob: 72
 
 The effects in a type are a set, as errors are: `uses { Console, Clock }`. A function with no effects in its type (`uses {}`) does not act on the world — not even with `dbg`, which requires `Io` (`[lib.prelude]`) — and its result depends only on its arguments.
 
-Even after a `with` provides `SystemConsole` or `Platform()`, the `with` expression still carries the built-in host effect `Io` (`[effect.host-access]`): `Io` records that a computation may reach the host at all. Only program entries (`main`, tests, and entry adapters) provide `Io`, so a function whose type says `uses {}` cannot secretly print or touch the host by opening `SystemConsole` inside itself. By contrast, replacing `SystemConsole` with `TestConsole` inside `State.run` never touches the host and needs no `Io` either (chapter 8).
+Even after a `with` provides `SystemConsole` or `Platform()`, the `with` expression still carries the built-in host effect `Io` (`[effect.host-access]`): `Io` records that a computation may reach the host at all. Only program entries (`main`, tests, and entry adapters) provide `Io`, so a function whose type says `uses {}` cannot secretly print or touch the host by opening `SystemConsole` inside itself. By contrast, replacing `SystemConsole` with `TestConsole` alongside `State([])` never touches the host and needs no `Io` either (chapter 8).
 
 `List.each` calls a function on each element for what that function does (chapter 4). The anonymous function here prints, so the call of `List.each` uses `Console`: the effects of a function passed as an argument go on to the call, as its errors do (chapter 3).
 
@@ -135,11 +135,11 @@ fn countdown(from: Int) {
 }
 
 fn main() {
-  (_, lines) = State.run([], || {
-    with Platform(), TestConsole {
-      countdown(3)
-    }
-  })
+  lines = with Platform(), State([]), TestConsole {
+    countdown(3)
+    st <- State[List[String]]
+    st.get()
+  }
   dbg(lines)
   ()
 }
@@ -150,7 +150,7 @@ $ emela run
 ["3", "2", "1", "go"]
 ```
 
-`with Platform(), TestConsole` takes Clock and the rest from `Platform()`, and Console from `TestConsole`. `TestConsole` does not write anywhere; it appends each line to a list kept in the State effect. `State.run([], || ...)` runs a function with that list, starting empty, and returns the function's result together with the final list. `countdown` is unchanged, and still sleeps between lines on the real clock.
+`with Platform(), State([]), TestConsole` takes Clock and the rest from `Platform()`, and Console from `TestConsole`. `TestConsole` does not write anywhere; it appends each line to a list kept in the `State` effect. `State([])` opens that state starting empty, and `st <- State[List[String]]` reads the final list at the end of the block. `countdown` is unchanged, and still sleeps between lines on the real clock.
 
 This is how the code that uses an effect stays apart from the code that decides how it is done. A test uses the same mechanism to replace the console, the clock or a database with handlers it controls (chapter 8). There is nothing to pass by hand: the handler reaches every function called inside the `with`, at any depth.
 
