@@ -241,7 +241,7 @@ pub fn app(request: Request) -> Response {
 `Rootstock` 以下のモジュールには、`core` や `std` の土台となる内部的な `@intrinsic` 宣言や共通の並行ランタイムが置かれ、利用者のプログラムからは完全に隔離されています。
 
 - 同梱ソース以外のプログラムにとって、`Rootstock` 以下のモジュールは存在しません。`import Rootstock.Runtime` はコンパイルエラー（E2004、注釈 `the modules under Rootstock are only for the standard library`）になります。
-- プロジェクトのソースルート直下の `rootstock.emel`・`rootstock/` および依存ルート名 `Rootstock` は予約されています（E2002、E2003）。
+- プロジェクトのソースルート直下の `rootstock.emel`・`rootstock/` および依存ルート名 `Rootstock` は予約されています（E2002）。
 - 利用者が使える `core` や `std` の `pub` 宣言のシグネチャに `Rootstock` の型を出してはなりません（`[lib.api-rules]`）。
 - **言語仕様の一部ではない。** `Rootstock` の中身は未規定であり、どのリリースでも変更され得ます（`[lib.layers]`）。仕様が保証するのは `core` と `Std.*` を通じて観測できる振る舞いだけです。
 

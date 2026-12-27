@@ -256,7 +256,7 @@ $ emela run
 (("a", "b"), ["10ms", "30ms", "20ms"], "fast", None)
 ```
 
-Because `Task.timeout` measures time in a sibling task on `Clock`, time does not run out while `f` executes a computation that never waits (`[task.combinators]`): if `f` finishes without waiting, `timeout` returns `Some` even after `ms` milliseconds have passed, and if it loops forever without waiting, `timeout` never returns. Under `TestClock`, `timeout` runs in virtual time and finishes immediately as long as `f` waits on the clock (a task that repeatedly calls `clock.sleep(0)` never lets virtual time advance, so it never times out either).
+Because `Task.timeout` measures time in a sibling task on `Clock`, time does not run out while `f` executes a computation that never waits (`[task.combinators]`): if `f` ends without waiting, `timeout` returns its result even after `ms` milliseconds have passed, and if it loops forever without waiting, `timeout` never returns. Under `TestClock`, `timeout` runs in virtual time and finishes immediately as long as `f` waits on the clock (a task that repeatedly calls `clock.sleep(0)` never lets virtual time advance, so it never times out either).
 
 ## `Task.Background`
 

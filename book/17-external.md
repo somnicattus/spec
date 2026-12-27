@@ -241,7 +241,7 @@ The standard library is split into three parts (`[lib.layers]`, `[module.resolut
 The modules under `Rootstock` hold the internal machinery that `core` and `std` are built on — such as internal `@intrinsic` declarations and the shared concurrency runtime — without exposing them to user code:
 
 - For any program outside the bundled sources, a module under `Rootstock` does not exist: `import Rootstock.Runtime` is a compile error (E2004, with the note `the modules under Rootstock are only for the standard library`).
-- `rootstock.emel` and `rootstock/` under a project's source root, as well as the dependency root name `Rootstock`, are reserved (E2002, E2003).
+- `rootstock.emel` and `rootstock/` under a project's source root, as well as the dependency root name `Rootstock`, are reserved (E2002).
 - No public declaration in `core` or `std` that user programs can call may mention a `Rootstock` type in its signature (`[lib.api-rules]`).
 - **Not part of the language specification.** What lives inside `Rootstock` is unspecified and may change in any release (`[lib.layers]`). The specification guarantees only the behavior observed through `core` and `Std.*`.
 

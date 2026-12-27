@@ -78,7 +78,7 @@ Emela keeps recoverable errors (`fail`) and unrecoverable defects (`panic`, divi
 
 - **On JS:** Emela values are managed by the host's garbage collector. To keep immutable `Array.set` loops linear instead of copying on every iteration, the JS backend detects arrays used linearly across a loop variable, copies on the first write, and mutates the private copy in place thereafter.
 - **On WASM and C:** Emela uses single-threaded, Perceus-style reference counting in linear/heap memory, with no garbage-collector pauses and no atomic instructions (because Emela fibers run cooperatively on one thread):
-  - **16-byte object header (native):** every heap object carries a `uint32_t rc`, an auxiliary word, and a descriptor pointer specifying its kind and which slots hold references.
+  - **16-byte object header (native):** every heap object carries a `uint32_t rc`, an auxiliary 32-bit field, and a descriptor pointer specifying its kind and which slots hold references.
   - **Static data costs zero counting:** string literals, nullary enum constructors, and closures with no captures carry a static reference count of `0`; `dup` and `drop` skip them with a single check.
   - **Non-recursive freeing:** when a count drops to zero, freeing links children through an explicit free list inside the object header rather than recursing on the C/WASM stack, so dropping a million-element `List` never overflows the stack.
   - **Borrowing, reuse, and in-place mutation:** LIR runs borrow and escape analyses to omit redundant `dup`/`drop` pairs. When a value's reference count is `1` (uniquely owned):
