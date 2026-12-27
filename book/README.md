@@ -39,9 +39,9 @@ Chapters without a link are not written yet.
 
 ### Part III. Hosts and targets
 
-16. One program, three targets: what the specification makes the same on JS, WASM and native, what is implementation-defined, `EMELA_CC_ARGS`, exhaustion across targets, and what each target does not support yet. (`[target]`)
-17. External functions: `@external`, `pure fn`, host types, boundary types, `Io` and `External`, `Async`, `@export` and entry adapters, and `Rootstock`. (`[ext]`, `[effect.host-access]`, `[effect.external]`)
-18. How Emela is compiled: specialization and monomorphization, state machines and generators, reference counting, and the shared runtime written in Emela (`Rootstock.Kernel`, `Scheduler`, `Runtime`). This chapter describes the current implementation, not a guarantee of the language. (`[target.impl-hint]`)
+16. [One program, three targets](16-targets.md): what the specification makes the same on JS, WASM and native, what is implementation-defined, `EMELA_CC_ARGS`, exhaustion across targets, and what each target does not support yet. (`[target]`)
+17. [External functions](17-external.md): `@external`, `pure fn`, host types, boundary types, `Io` and `External`, `Async`, `@export` and entry adapters, and `Rootstock`. (`[ext]`, `[effect.host-access]`, `[effect.external]`, `[lib.layers]`)
+18. [How Emela is compiled](18-compilation.md): specialization and monomorphization, state machines and generators, reference counting, and the shared runtime written in Emela (`Rootstock.Kernel`, `Scheduler`, `Runtime`). This chapter describes the current implementation, not a guarantee of the language. (`[target.impl-hint]`)
 
 ### Part IV. Tools
 
